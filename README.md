@@ -72,7 +72,7 @@ and periodically sends it on to
 
   - Set the `datasource` to `weatherflow` on Line 10
   - Set your `weatherflowPUT` on line 24
-  - Set your `weatherflowSationID` on Line 25
+  - Set your `weatherflowStationId` on Line 25
   </details>
   <details>
     <summary>Ambient Weather</summary>
@@ -186,7 +186,7 @@ and periodically sends it on to
 
   - Set `updateOpenWeatherMap` to `true` on Line 64
   - Set `openWeatherMapAPIKey` to your [API Key](https://home.openweathermap.org/api_keys) on Line 65
-  - Set your `openWeatherMapStationId` to [your OpenWeatherMap station's `external_id`](https://openweathermap.org/stations#create_station) on line 66
+  - Set your `openWeatherMapStationID` to [your OpenWeatherMap station's `external_id`](https://openweathermap.org/stations#create_station) on line 66
   </details>
   <details>
     <summary>WindGuru</summary>
