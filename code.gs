@@ -1396,7 +1396,20 @@ function updateWindy_() {
   if (conditions.uv != null) request += '&uv=' + conditions.uv;
   if (conditions.solarRadiation != null) request += '&solarradiation=' + conditions.solarRadiation;
 
-  let response = UrlFetchApp.fetch(request).getContentText();
+  let response = UrlFetchApp.fetch(request, {"muteHttpExceptions": true});
+  const responseCode = response.getResponseCode();
+  response = response.getContentText();
+
+  if (responseCode === 429) { // Windy accepts one upload every 5 minutes, and Apps Script triggers sometimes fire a few seconds early
+    console.warn('Windy says it\'s too soon since the last upload. Skipping until the next run: ' + response);
+    return response;
+  };
+  if (responseCode === 409) { // Windy already has this observation
+    markSent_('windy', conditions);
+    console.log('Windy already has this reading: ' + response);
+    return response;
+  };
+  if (responseCode < 200 || responseCode >= 300) throw 'Windy responded with ' + responseCode + ': ' + response;
   markSent_('windy', conditions);
 
   console.log(response);
@@ -1474,6 +1487,10 @@ function updateWeatherCloud_() {
 
   let response = UrlFetchApp.fetch(request).getContentText();
 
+  if (response == 429) { // WeatherCloud's free tier accepts one upload every 10 minutes, and Apps Script triggers sometimes fire a few seconds early
+    console.warn('WeatherCloud says it\'s too soon since the last upload. Skipping until the next run.');
+    return response;
+  };
   if (response != 200) throw response;
   markSent_('weathercloud', conditions);
 
