@@ -1604,6 +1604,12 @@ function updateTemperaturNu_() {
     throw 'Temperatur.nu requires temp. Please ensure your station has that sensor. For more information, visit: https://www.temperatur.nu/info/rapportera-till-temperatur-nu/';
   };
 
+  // Temperatur.nu doesn't accept a timestamp, so anything we send is shown as the current temperature
+  const ageMinutes = Math.round((Date.now() - conditions.time) / 60000);
+  if (conditions.time != null && ageMinutes > 30) {
+    throw 'Latest conditions are ' + ageMinutes + ' minutes old. Not sending to Temperatur.nu, which would show them as the current temperature.';
+  };
+
   let request = 'https://www.temperatur.nu/rapportera.php';
   request += '?hash=' + temperaturNuHash;
   request += '&t=' + conditions.temp.c;
