@@ -101,7 +101,7 @@ function Schedule() {
   if (updateWunderground && datasource === 'ibm' && ibmStationID === wundergroundStationID) throw 'Error: You are currently set to pull data from Wunderground and also send data to Wunderground. Please disable one or the other to avoid duplicate data.';
   if (updateCWOP && datasource === 'aprs' && aprsStationID === cwopStationIDOrHamCallsign) throw 'Error: You are currently set to pull data from APRS.FI (CWOP) and also send data to CWOP. Please disable one or the other to avoid duplicate data.';
   ScriptApp.getProjectTriggers().forEach(trigger => ScriptApp.deleteTrigger(trigger));
-  CacheService.getScriptCache().removeAll(['conditions', 'davisSensorCatalog', 'myAcuriteAccountId', 'myAcuriteToken', 'lastAcuriteRainReading', 'lastAcuriteRainTime', 'hourlyPrecipHistory', 'aprsloc', 'lastCwopTime']);
+  CacheService.getScriptCache().removeAll(['conditions', 'davisSensorCatalog', 'myAcuriteAccountId', 'myAcuriteToken', 'lastAcuriteRainReading', 'lastAcuriteRainTime', 'hourlyPrecipHistory', 'aprsloc', 'lastCwopTime', 'owmInternalId']);
   switch (datasource) {
     case 'ibm':
       refreshFromIBM_();
@@ -1480,9 +1480,13 @@ function updateOpenWeatherMap_() {
 
   let conditions = getCachedConditions_();
 
-  const stationsDetails = JSON.parse(UrlFetchApp.fetch('https://api.openweathermap.org/data/3.0/stations?APPID=' + openWeatherMapAPIKey).getContentText());
-  const internalStationID = stationsDetails.find(station => station['external_id'] == openWeatherMapStationID)['id'];
-  if (!internalStationID) throw 'Station ' + openWeatherMapStationID + ' not found in this OpenWeatherMap account';
+  let internalStationID = CacheService.getScriptCache().get('owmInternalId');
+  if (!internalStationID) {
+    const stationsDetails = JSON.parse(UrlFetchApp.fetch('https://api.openweathermap.org/data/3.0/stations?APPID=' + openWeatherMapAPIKey).getContentText());
+    internalStationID = stationsDetails.find(station => station['external_id'] == openWeatherMapStationID)?.id;
+    if (!internalStationID) throw 'Station ' + openWeatherMapStationID + ' not found in this OpenWeatherMap account';
+    CacheService.getScriptCache().put('owmInternalId', internalStationID, 21600); // 6 hours
+  };
 
   let measurements = {"station_id": internalStationID};
   measurements['dt'] = convert.toFixed(conditions.time / 1000, 0);
@@ -1505,7 +1509,7 @@ function updateOpenWeatherMap_() {
     "payload": JSON.stringify(measurements)
   };
 
-  let response = UrlFetchApp.fetch('http://api.openweathermap.org/data/3.0/measurements?APPID=' + openWeatherMapAPIKey, options);
+  let response = UrlFetchApp.fetch('https://api.openweathermap.org/data/3.0/measurements?APPID=' + openWeatherMapAPIKey, options);
 
   console.log(response.getResponseCode());
 
@@ -1526,11 +1530,12 @@ function createNewOWMStation_() {
   let options = {
     "headers": {"Content-Type": "application/json"},
     "contentType": "application/json",
-    "type": "post",
-    "payload": JSON.stringify(stationDetails)
+    "method": "post",
+    "payload": JSON.stringify(stationDetails),
+    "muteHttpExceptions": true
   };
 
-  let response = UrlFetchApp.fetch('http://api.openweathermap.org/data/3.0/stations?APPID=' + openWeatherMapAPIKey, options);
+  let response = UrlFetchApp.fetch('https://api.openweathermap.org/data/3.0/stations?APPID=' + openWeatherMapAPIKey, options);
 
   if (response.getResponseCode() === 201) {
     console.log('Successfully added ' + stationDetails.external_id + ' (' + stationDetails.name + ')! Details:');
