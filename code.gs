@@ -1668,7 +1668,11 @@ function updateCWOP_() {
 // https://thesurfr.app/stations
 function updateSurfr_() {
 
-  let conditions = JSON.parse(CacheService.getScriptCache().get('conditions'));
+  let conditions = getCachedConditions_();
+
+  if (conditions.windSpeed == null) {
+    throw 'Surfr requires wind speed. Please ensure your station has that sensor. For more information, visit: https://thesurfr.app/stations';
+  };
 
   let request = 'https://live-wind.thesurfr.app/weatherstation/updateweatherstation.php';
   request += '?ID=' + surfrStationID;

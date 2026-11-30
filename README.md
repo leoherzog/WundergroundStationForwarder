@@ -21,8 +21,9 @@ and periodically sends it on to
 - [OpenWeatherMap](https://openweathermap.org/stations),
 - [WindGuru](https://www.windguru.cz/map/station/),
 - [WOW-BE Reboot (RMI)](https://wow.meteo.be/),
-- [Temperatur.nu](https://www.temperatur.nu/) and/or
-- [NOAA CWOP](https://madis.ncep.noaa.gov/madis_cwop.shtml).
+- [Temperatur.nu](https://www.temperatur.nu/),
+- [NOAA CWOP](https://madis.ncep.noaa.gov/madis_cwop.shtml) and/or
+- [Surfr](https://thesurfr.app/stations).
 
 ## Setup
 
@@ -229,6 +230,17 @@ and periodically sends it on to
   - Set `updateCWOP` to `true` on Line 79
   - Set `cwopStationIDOrHamCallsign` to your assigned CWOP station ID that you received via email on Line 80
   - If you are using your ham radio callsign as your station ID and you have received a validation code from NOAA CWOP support, set `cwopValidationCode` to your validation code on Line 81
+  </details>
+  <details>
+    <summary>Surfr</summary>
+
+  Send wind readings to [Surfr](https://thesurfr.app/):
+
+  Start by [registering a new station](https://thesurfr.app/stations) and choosing "Generate a token for me" as the credential. Copy your Station ID and push token when you submit, since the token is only shown once. Surfr reviews new stations by hand and emails you when yours is approved. Then:
+
+  - Set `updateSurfr` to `true` on Line 83
+  - Set `surfrStationID` to your Station ID on Line 84
+  - Set `surfrStationToken` to your push token on Line 85
   </details>
 
 4. Run the "Schedule" function (not the "doPost" function) by selecting "Schedule" in the dropdown and pressing the `▷ Run` button in the toolbar. You're done! You can see it periodically running in the `☰▶` Executions tab on the left sidebar. This code is executed on Google's servers and does not require a computer to remain on.
