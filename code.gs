@@ -826,9 +826,10 @@ function refreshFromAmbientWeather_() {
     "knots": convert.toFixed(convert.mphToKnots(station.lastData.windgustmph), 2)
   };
   if (station.lastData.winddir != null) conditions.winddir = station.lastData.winddir;
-  if (station.lastData.baromabsin != null) conditions.pressure = {
-    "inHg": convert.toFixed(station.lastData.baromabsin, 3),
-    "hPa": convert.toFixed(convert.inHgTohPa(station.lastData.baromabsin), 0)
+  let pressure = station.lastData.baromrelin ?? station.lastData.baromabsin; // prefer relative (sea-level) pressure, which is what destinations expect
+  if (pressure != null) conditions.pressure = {
+    "inHg": convert.toFixed(pressure, 3),
+    "hPa": convert.toFixed(convert.inHgTohPa(pressure), 1)
   };
   if (station.lastData.humidity != null) conditions.humidity = convert.toFixed(station.lastData.humidity, 0);
   if (conditions.temp != null && conditions.windSpeed != null) conditions.windChill = {
