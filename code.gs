@@ -101,7 +101,7 @@ function Schedule() {
   if (updateWunderground && datasource === 'ibm' && ibmStationID === wundergroundStationID) throw 'Error: You are currently set to pull data from Wunderground and also send data to Wunderground. Please disable one or the other to avoid duplicate data.';
   if (updateCWOP && datasource === 'aprs' && aprsStationID === cwopStationIDOrHamCallsign) throw 'Error: You are currently set to pull data from APRS.FI (CWOP) and also send data to CWOP. Please disable one or the other to avoid duplicate data.';
   ScriptApp.getProjectTriggers().forEach(trigger => ScriptApp.deleteTrigger(trigger));
-  CacheService.getScriptCache().removeAll(['conditions', 'davisSensorCatalog', 'myAcuriteAccountId', 'myAcuriteToken', 'lastAcuriteRainReading', 'lastAcuriteRainTime', 'hourlyPrecipHistory', 'aprsloc', 'lastCwopTime', 'owmInternalId']);
+  CacheService.getScriptCache().removeAll(['conditions', 'davisSensorCatalog', 'myAcuriteAccountId', 'myAcuriteToken', 'lastAcuriteRainReading', 'lastAcuriteRainTime', 'hourlyPrecipHistory', 'aprsloc', 'owmInternalId'].concat(['wunderground', 'windy', 'pwsweather', 'weathercloud', 'openweathermap', 'windguru', 'wowbe', 'temperaturnu', 'cwop', 'surfr'].map(destination => 'lastSent_' + destination)));
   switch (datasource) {
     case 'ibm':
       refreshFromIBM_();
@@ -1341,7 +1341,8 @@ function doPost(request) {
 // https://support.weather.com/s/article/PWS-Upload-Protocol
 function updateWunderground_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('wunderground');
+  if (!conditions) return;
 
   let request = 'https://rtupdate.wunderground.com/weatherstation/updateweatherstation.php';
   request += '?ID=' + wundergroundStationID;
@@ -1365,6 +1366,7 @@ function updateWunderground_() {
   request += '&softwaretype=appsscriptforwarder' + version + '&action=updateraw&realtime=1&rtfreq=60';
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('wunderground', conditions);
 
   console.log(response);
 
@@ -1375,7 +1377,8 @@ function updateWunderground_() {
 // https://stations.windy.com/api-reference
 function updateWindy_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('windy');
+  if (!conditions) return;
 
   let request = 'https://stations.windy.com/api/v2/observation/update';
   request += '?PASSWORD=' + windyStationPassword;
@@ -1394,6 +1397,7 @@ function updateWindy_() {
   if (conditions.solarRadiation != null) request += '&solarradiation=' + conditions.solarRadiation;
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('windy', conditions);
 
   console.log(response);
 
@@ -1406,7 +1410,8 @@ function updateWindy_() {
 // https://github.com/OurColonial/WeatherLink-to-PWSweather/blob/master/PWSweather-API_string_2020.txt
 function updatePWSWeather_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('pwsweather');
+  if (!conditions) return;
 
   let request = 'https://pwsupdate.pwsweather.com/api/v1/submitwx';
   request += '?ID=' + pwsWeatherStationID;
@@ -1426,6 +1431,7 @@ function updatePWSWeather_() {
   request += '&softwaretype=appsscriptforwarder' + version + '&action=updateraw';
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('pwsweather', conditions);
 
   console.log(response);
 
@@ -1437,7 +1443,8 @@ function updatePWSWeather_() {
 // https://gitlab.com/acuparse/acuparse/-/blob/dev/src/fcn/cron/uploaders/weathercloud.php
 function updateWeatherCloud_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('weathercloud');
+  if (!conditions) return;
 
   let request = 'http://api.weathercloud.net/v01/set';
   request += '?wid=' + weathercloudID;
@@ -1468,6 +1475,7 @@ function updateWeatherCloud_() {
   let response = UrlFetchApp.fetch(request).getContentText();
 
   if (response != 200) throw response;
+  markSent_('weathercloud', conditions);
 
   console.log(response);
 
@@ -1478,7 +1486,8 @@ function updateWeatherCloud_() {
 // https://openweathermap.org/stations
 function updateOpenWeatherMap_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('openweathermap');
+  if (!conditions) return;
 
   let internalStationID = CacheService.getScriptCache().get('owmInternalId');
   if (!internalStationID) {
@@ -1510,6 +1519,7 @@ function updateOpenWeatherMap_() {
   };
 
   let response = UrlFetchApp.fetch('https://api.openweathermap.org/data/3.0/measurements?APPID=' + openWeatherMapAPIKey, options);
+  markSent_('openweathermap', conditions);
 
   console.log(response.getResponseCode());
 
@@ -1550,7 +1560,8 @@ function createNewOWMStation_() {
 // https://stations.windguru.cz/upload_api.php
 function updateWindGuru_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('windguru');
+  if (!conditions) return;
 
   let request = 'http://www.windguru.cz/upload/api.php';
   request += '?uid=' + windGuruStationUID;
@@ -1569,6 +1580,7 @@ function updateWindGuru_() {
   if (conditions.precipLastHour != null) request += '&precip=' + conditions.precipLastHour.mm;
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('windguru', conditions);
 
   console.log(response);
 
@@ -1579,7 +1591,8 @@ function updateWindGuru_() {
 // https://wow.meteo.be/en/connect-your-station/diy-with-the-wow-be-api/
 function updateWOWBE_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('wowbe');
+  if (!conditions) return;
 
   let request = 'http://wow.meteo.be/api/v2/send?';
   request += 'siteid=' + wowBESiteID;
@@ -1598,6 +1611,7 @@ function updateWOWBE_() {
   request += '&softwaretype=appsscriptforwarder' + version;
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('wowbe', conditions);
 
   console.log(response);
 
@@ -1609,7 +1623,8 @@ function updateWOWBE_() {
 // https://www.temperatur.nu/info/rapportera-till-temperatur-nu/
 function updateTemperaturNu_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('temperaturnu');
+  if (!conditions) return;
 
   if (conditions.temp == null) {
     throw 'Temperatur.nu requires temp. Please ensure your station has that sensor. For more information, visit: https://www.temperatur.nu/info/rapportera-till-temperatur-nu/';
@@ -1626,6 +1641,7 @@ function updateTemperaturNu_() {
   request += '&t=' + conditions.temp.c;
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('temperaturnu', conditions);
 
   console.log(response);
 
@@ -1637,15 +1653,11 @@ function updateTemperaturNu_() {
 // so we're using https://cwop.rest/ as an intermediary
 function updateCWOP_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('cwop');
+  if (!conditions) return;
 
   if (conditions.temp == null || conditions.windSpeed == null || conditions.windGust == null || conditions.winddir == null) {
     throw 'CWOP requires temp, wind direction, wind speed, and wind gust. Please ensure your station has those sensors. For more information, visit: http://wxqa.com/faq.html';
-  };
-
-  if (CacheService.getScriptCache().get('lastCwopTime') === conditions.time) {
-    console.error('Already sent packet for this time: ' + conditions.time);
-    return;
   };
 
   let request = 'https://send.cwop.rest/';
@@ -1669,10 +1681,9 @@ function updateCWOP_() {
   console.log(request);
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('cwop', conditions);
 
   console.log(response);
-
-  CacheService.getScriptCache().put('lastCwopTime', conditions.time, 21600); // 6 hours
 
   return response;
 
@@ -1681,7 +1692,8 @@ function updateCWOP_() {
 // https://thesurfr.app/stations
 function updateSurfr_() {
 
-  let conditions = getCachedConditions_();
+  let conditions = getCachedConditions_('surfr');
+  if (!conditions) return;
 
   if (conditions.windSpeed == null) {
     throw 'Surfr requires wind speed. Please ensure your station has that sensor. For more information, visit: https://thesurfr.app/stations';
@@ -1697,6 +1709,7 @@ function updateSurfr_() {
   request += '&softwaretype=appsscriptforwarder' + version + '&action=updateraw';
 
   let response = UrlFetchApp.fetch(request).getContentText();
+  markSent_('surfr', conditions);
 
   console.log(response);
 
@@ -1746,10 +1759,23 @@ function getCalculatedHourlyPrecipAccum_(currentPrecipRate) {
 
 }
 
-function getCachedConditions_() {
+// Returns the latest conditions to send to a destination, or null if that destination already has them
+function getCachedConditions_(destination) {
   const cached = CacheService.getScriptCache().get('conditions');
   if (cached == null) throw 'No weather conditions received from the data source in the last 6 hours, so there is nothing to send. ' + (datasource === 'custom' ? 'Make sure your custom data source is still sending data to this web app.' : 'Check the Executions ☰▶ tab for errors from the data source refresh.');
-  return JSON.parse(cached);
+  const conditions = JSON.parse(cached);
+  if (conditions.time == null) return conditions; // without a timestamp, we can't tell how old it is or whether it's already been sent
+  const ageMinutes = Math.round((Date.now() - conditions.time) / 60000);
+  if (ageMinutes > 90) throw 'Latest conditions are ' + ageMinutes + ' minutes old, so not sending them. Check that your station is online and reporting to ' + (datasource === 'custom' ? 'this web app.' : 'your data source.');
+  if (CacheService.getScriptCache().get('lastSent_' + destination) === String(conditions.time)) {
+    console.log('Already sent the reading from ' + new Date(conditions.time).toISOString() + '. Waiting for a newer one.');
+    return null;
+  };
+  return conditions;
+}
+
+function markSent_(destination, conditions) {
+  if (conditions.time != null) CacheService.getScriptCache().put('lastSent_' + destination, String(conditions.time), 21600); // 6 hours
 }
 
 // https://gist.github.com/rcknr/ad7d4623b0a2d90415323f96e634cdee
