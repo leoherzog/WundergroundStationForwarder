@@ -1757,7 +1757,10 @@ function getCalculatedHourlyPrecipAccum_(currentPrecipRate) {
   const currentTime = new Date().getTime();
 
   precipHistory.push({ "rate": currentPrecipRate, "timestamp": currentTime });
-  precipHistory = precipHistory.filter(entry => entry.timestamp >= currentTime - ONE_HOUR_MS);
+  // keep the last hour, plus the newest reading from just before it so that the full hour is covered even when refreshes are minutes apart
+  const windowStart = currentTime - ONE_HOUR_MS;
+  const readingBeforeWindow = precipHistory.filter(entry => entry.timestamp < windowStart && entry.timestamp >= windowStart - ONE_HOUR_MS).slice(-1);
+  precipHistory = readingBeforeWindow.concat(precipHistory.filter(entry => entry.timestamp >= windowStart));
 
   CacheService.getScriptCache().put('hourlyPrecipHistory', JSON.stringify(precipHistory), 21600); // 6 hours cache
 
@@ -1765,7 +1768,8 @@ function getCalculatedHourlyPrecipAccum_(currentPrecipRate) {
     const totalPrecip = precipHistory.reduce((acc, entry, index, array) => {
       if (index === 0) return acc; // skip the first entry
       const prevEntry = array[index - 1];
-      const timeFraction = (entry.timestamp - prevEntry.timestamp) / ONE_HOUR_MS; // how much of one hour does the last entry to this entry represent
+      const segmentStart = Math.max(prevEntry.timestamp, windowStart); // only count the part of this segment inside the last hour
+      const timeFraction = Math.max(0, entry.timestamp - segmentStart) / ONE_HOUR_MS; // how much of one hour does the last entry to this entry represent
       return acc + prevEntry.rate * timeFraction; // add that much of the rain rate during that fraction of the hour to the total
     }, 0);
 
